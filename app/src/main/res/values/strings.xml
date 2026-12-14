@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Micro over LAN</string>
+    <string name="tagline">Your phone is the mic. Any browser on your LAN is the speaker.</string>
+    <string name="start">Start mic</string>
+    <string name="stop">Stop</string>
+    <string name="open_hint">On another device on the same Wi-Fi, open (tap to copy):</string>
+    <string name="listeners">Listeners: %1$d</string>
+    <string name="mute">Mute</string>
+    <string name="denoise">Noise and echo reduction</string>
+    <string name="denied">Microphone and local network (Nearby devices) permissions are required. Allow them in Settings.</string>
+    <string name="error">Could not start. Port 8080 or the microphone may be in use.</string>
+    <string name="no_wifi">No local network address found. Connect to Wi-Fi, then restart.</string>
+    <string name="notif_title">Microphone is live on your LAN</string>
+</resources>

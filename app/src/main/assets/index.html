@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Micro over LAN</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px system-ui,sans-serif;max-width:22rem;margin:3rem auto;padding:0 16px;text-align:center}
+input,button{font:inherit;box-sizing:border-box;width:100%;padding:.8rem;margin:.4rem 0;border-radius:2rem;border:1px solid #888}
+input{text-align:center;letter-spacing:.3em}
+#go{background:#4F5B92;color:#fff;border:0;font-size:1.2rem}
+#lang{width:auto;padding:.3rem 1rem}
+meter{width:100%}
+</style>
+<h1>Micro over LAN</h1>
+<input id="pin" inputmode="numeric" maxlength="6" placeholder="PIN" autocomplete="off">
+<button id="go"></button>
+<meter id="level" min="0" max="1" value="0"></meter>
+<p id="status" role="status"></p>
+<input id="vol" type="range" min="0" max="2" step="0.05" value="1" aria-label="Volume">
+<button id="lang"></button>
+<script>
+const T={en:{go:"Listen",stop:"Stop",idle:"Enter the PIN shown on the phone.",wait:"Connecting…",live:"Live",bad:"Wrong PIN.",locked:"Too many wrong PINs. Wait 1 minute.",lost:"Disconnected.",other:"Tiếng Việt"},
+vi:{go:"Nghe",stop:"Dừng",idle:"Nhập mã PIN hiện trên điện thoại.",wait:"Đang kết nối…",live:"Đang phát trực tiếp",bad:"Sai mã PIN.",locked:"Nhập sai quá nhiều lần. Đợi 1 phút.",lost:"Đã mất kết nối.",other:"English"}};
+const $=id=>document.getElementById(id);
+let lang=navigator.language.startsWith("vi")?"vi":"en",status="idle",ws,ctx,gain,next=0,rate=48000;
+function paint(){const t=T[lang];document.documentElement.lang=lang;$("go").textContent=ws?t.stop:t.go;$("status").textContent=t[status];$("lang").textContent=t.other}
+$("lang").onclick=()=>{lang=lang==="vi"?"en":"vi";paint()};
+$("pin").value=location.hash.slice(1);
+$("vol").oninput=()=>{if(gain)gain.gain.value=$("vol").value};
+function stop(why){if(ws){ws.onclose=null;ws.close();ws=null}if(ctx){ctx.close();ctx=null}$("level").value=0;status=why;paint()}
+// AudioBufferSourceNode works on plain http://; AudioWorklet would need HTTPS.
+function play(data){
+  const pcm=new Int16Array(data),buf=ctx.createBuffer(1,pcm.length,rate),out=buf.getChannelData(0);
+  let peak=0;for(let i=0;i<pcm.length;i++){out[i]=pcm[i]/32768;peak=Math.max(peak,Math.abs(out[i]))}
+  $("level").value=peak;
+  const now=ctx.currentTime;
+  if(next<now||next>now+0.3)next=now+0.08;   // refill after a gap, skip ahead if lagging
+  const src=ctx.createBufferSource();src.buffer=buf;src.connect(gain);src.start(next);next+=buf.duration;
+}
+$("go").onclick=()=>{
+  if(ws)return stop("idle");
+  ctx=new AudioContext({sampleRate:48000});gain=ctx.createGain();gain.gain.value=$("vol").value;gain.connect(ctx.destination);next=0;
+  ws=new WebSocket("ws://"+location.host+"/ws?pin="+encodeURIComponent($("pin").value.trim()));
+  ws.binaryType="arraybuffer";
+  ws.onmessage=e=>{if(typeof e.data==="string"){rate=+e.data;status="live";paint()}else play(e.data)};
+  ws.onclose=e=>stop(e.code===4001?"bad":e.code===4029?"locked":"lost");
+  status="wait";paint();
+};
+paint();
+</script>
+</html>
