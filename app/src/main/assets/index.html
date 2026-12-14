@@ -11,24 +11,44 @@ input{text-align:center;letter-spacing:.3em}
 #go{background:#4F5B92;color:#fff;border:0;font-size:1.2rem}
 #lang{width:auto;padding:.3rem 1rem}
 meter{width:100%}
+#vol{padding:0;border:0}
+#volrow{display:flex;justify-content:space-between;margin-top:1rem}
+#limrow{display:flex;align-items:center;justify-content:center;gap:.5rem;font-size:.9rem}
+#lim{width:auto;margin:0}
 </style>
 <h1>Micro over LAN</h1>
 <input id="pin" inputmode="numeric" maxlength="8" placeholder="PIN" autocomplete="off">
 <button id="go"></button>
 <meter id="level" min="0" max="1" value="0"></meter>
 <p id="status" role="status"></p>
-<input id="vol" type="range" min="0" max="2" step="0.05" value="1" aria-label="Volume">
+<div id="volrow"><label for="vol" id="vollbl"></label><b id="volv"></b></div>
+<input id="vol" type="range" min="0" max="1000" step="5" value="100">
+<label id="limrow"><input id="lim" type="checkbox" checked><span id="limlbl"></span></label>
 <button id="lang"></button>
 <script>
-const T={en:{go:"Listen",stop:"Stop",idle:"Enter the PIN shown on the phone.",wait:"Connecting…",live:"Live",bad:"Wrong PIN.",locked:"Too many wrong PINs. Wait 1 minute.",lost:"Disconnected.",other:"Tiếng Việt"},
-vi:{go:"Nghe",stop:"Dừng",idle:"Nhập mã PIN hiện trên điện thoại.",wait:"Đang kết nối…",live:"Đang phát trực tiếp",bad:"Sai mã PIN.",locked:"Nhập sai quá nhiều lần. Đợi 1 phút.",lost:"Đã mất kết nối.",other:"English"}};
+const T={en:{go:"Listen",stop:"Stop",idle:"Enter the PIN shown on the phone.",wait:"Connecting…",live:"Live",bad:"Wrong PIN.",locked:"Too many wrong PINs. Wait 1 minute.",lost:"Disconnected.",other:"Tiếng Việt",vol:"Volume / amplify",lim:"Limiter (prevents distortion)"},
+vi:{go:"Nghe",stop:"Dừng",idle:"Nhập mã PIN hiện trên điện thoại.",wait:"Đang kết nối…",live:"Đang phát trực tiếp",bad:"Sai mã PIN.",locked:"Nhập sai quá nhiều lần. Đợi 1 phút.",lost:"Đã mất kết nối.",other:"English",vol:"Âm lượng / khuếch đại",lim:"Bộ giới hạn (chống méo tiếng)"}};
 const $=id=>document.getElementById(id);
-let lang=navigator.language.startsWith("vi")?"vi":"en",status="idle",ws,ctx,gain,next=0,rate=48000;
-function paint(){const t=T[lang];document.documentElement.lang=lang;$("go").textContent=ws?t.stop:t.go;$("status").textContent=t[status];$("lang").textContent=t.other}
+let lang=navigator.language.startsWith("vi")?"vi":"en",status="idle",ws,ctx,gain,comp,next=0,rate=48000;
+function paint(){const t=T[lang];document.documentElement.lang=lang;$("go").textContent=ws?t.stop:t.go;$("status").textContent=t[status];$("lang").textContent=t.other;$("vollbl").textContent=t.vol;$("limlbl").textContent=t.lim}
 $("lang").onclick=()=>{lang=lang==="vi"?"en":"vi";paint()};
 $("pin").value=location.hash.slice(1);
-$("vol").oninput=()=>{if(gain)gain.gain.value=$("vol").value};
-function stop(why){if(ws){ws.onclose=null;ws.close();ws=null}if(ctx){ctx.close();ctx=null}$("level").value=0;status=why;paint()}
+// Amplification: 0-1000 % (slider) -> linear gain. The limiter keeps loud peaks from clipping.
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const savedVol=store.get("vol"),savedLim=store.get("lim");
+if(savedVol!==null&&savedVol!==""&&!isNaN(+savedVol))$("vol").value=Math.min(1000,Math.max(0,+savedVol));
+if(savedLim!==null)$("lim").checked=savedLim==="1";
+function volShow(){$("volv").textContent=$("vol").value+"%"}
+function route(){   // gain -> [limiter] -> speakers
+  if(!gain)return;
+  gain.disconnect();
+  if($("lim").checked){gain.connect(comp);comp.connect(ctx.destination)}else gain.connect(ctx.destination);
+}
+$("vol").oninput=()=>{volShow();store.set("vol",$("vol").value);if(gain)gain.gain.setTargetAtTime($("vol").value/100,ctx.currentTime,0.02)};
+$("vol").ondblclick=()=>{$("vol").value=100;$("vol").oninput()};   // double-click = reset to 100 %
+$("lim").onchange=()=>{store.set("lim",$("lim").checked?"1":"0");if(ctx){comp.disconnect();route()}};
+volShow();
+function stop(why){if(ws){ws.onclose=null;ws.close();ws=null}if(ctx){ctx.close();ctx=null;gain=comp=null}$("level").value=0;status=why;paint()}
 // AudioBufferSourceNode works on plain http://; AudioWorklet would need HTTPS.
 function play(data){
   const pcm=new Int16Array(data),buf=ctx.createBuffer(1,pcm.length,rate),out=buf.getChannelData(0);
@@ -40,7 +60,10 @@ function play(data){
 }
 $("go").onclick=()=>{
   if(ws)return stop("idle");
-  ctx=new AudioContext({sampleRate:48000});gain=ctx.createGain();gain.gain.value=$("vol").value;gain.connect(ctx.destination);next=0;
+  ctx=new AudioContext({sampleRate:48000});gain=ctx.createGain();gain.gain.value=$("vol").value/100;
+  comp=ctx.createDynamicsCompressor();   // acts as a brick-wall-ish limiter
+  comp.threshold.value=-6;comp.knee.value=6;comp.ratio.value=20;comp.attack.value=0.003;comp.release.value=0.15;
+  route();next=0;
   ws=new WebSocket("ws://"+location.host+"/ws?pin="+encodeURIComponent($("pin").value.trim()));
   ws.binaryType="arraybuffer";
   ws.onmessage=e=>{if(typeof e.data==="string"){rate=+e.data;status="live";paint()}else play(e.data)};
