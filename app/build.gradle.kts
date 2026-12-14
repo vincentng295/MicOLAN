@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.huskydg.MicOLAN"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(37) { minorApiLevel = 1 } // Compose 1.13 needs 37.1+
     }
     defaultConfig {
         applicationId = "com.huskydg.MicOLAN"

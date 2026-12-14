@@ -6,9 +6,12 @@
     <string name="open_hint">Trên thiết bị khác cùng Wi-Fi, mở (chạm để sao chép):</string>
     <string name="listeners">Đang nghe: %1$d</string>
     <string name="mute">Tắt tiếng</string>
-    <string name="denoise">Giảm ồn và tiếng vọng</string>
+    <string name="denoise">Giảm ồn của điện thoại</string>
     <string name="denied">Cần quyền micro và mạng cục bộ (Thiết bị ở gần). Hãy cấp quyền trong Cài đặt.</string>
-    <string name="error">Không khởi động được. Cổng 8080 hoặc micro có thể đang bị dùng.</string>
+    <string name="error">Không khởi động được. Cổng hoặc micro có thể đang bị dùng.</string>
     <string name="no_wifi">Không tìm thấy địa chỉ mạng LAN. Hãy kết nối Wi-Fi rồi bật lại.</string>
     <string name="notif_title">Micro đang phát trong mạng LAN</string>
+    <string name="port">Cổng</string>
+    <string name="gate">Lọc âm nhỏ: %1$d%%</string>
+    <string name="pin_hint">4–8 chữ số. Để trống để tạo PIN ngẫu nhiên.</string>
 </resources>

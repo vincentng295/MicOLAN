@@ -16,10 +16,10 @@ Append `#123456` (your PIN) to the address to prefill it.
 
 ## Design
 - `MicService`: foreground service (type microphone), AudioRecord 48 kHz mono PCM16, 20 ms chunks.
-- `MicServer`: HTTP + WebSocket on port 8080, no third-party libraries.
+- `MicServer`: HTTP + WebSocket on a configurable port (default 8080), no third-party libraries.
 - `assets/index.html`: player using Web Audio with a ~80 ms jitter buffer.
 - Audio is uncompressed (~768 kbit/s per listener) and NOT encrypted. Use on trusted networks only.
-  A new PIN is made at each start; five wrong tries block that address for 60 s.
+  Port and PIN can be set in the app (empty PIN = random at each start); five wrong tries block that address for 60 s.
 
 ## Không build được?
 Gửi log lỗi của workflow hoặc Android Studio để sửa.
