@@ -1,14 +1,90 @@
 name: Build APK
-on: [push, workflow_dispatch]
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with:
+          distribution: temurin
+          java-version: "21"
+
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: "9.6.0" }
-      - run: gradle :app:assembleDebug --stacktrace
+        with:
+          gradle-version: "9.6.0"
+
+      # ---- Keystore: secret MV2R_KEYSTORE_ENV -> MV2R_KEYSTORE.env ----
+      - name: Prepare keystore
+        id: ks
+        env:
+          MV2R_KEYSTORE_ENV: ${{ secrets.MV2R_KEYSTORE_ENV }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MV2R_KEYSTORE_ENV:-}" ]; then
+            echo "No MV2R_KEYSTORE_ENV secret: building unsigned APK."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$MV2R_KEYSTORE_ENV" > MV2R_KEYSTORE.env
+
+          # Parse KEY=VALUE (don't use `source`, to avoid errors with special characters in passwords)
+          get() { grep -E "^$1=" MV2R_KEYSTORE.env | head -n1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//' || true; }
+          KEY_PASSWORD="$(get MV_KEY_PASSWORD)"
+          KEYSTORE_PASSWORD="$(get MV_KEYSTORE_PASSWORD)"
+          KEY_ALIAS="$(get MV_KEY_ALIAS)"
+          KEYSTORE_B64="$(get MV_KEYSTORE_BASE64)"
+          for v in KEY_PASSWORD KEYSTORE_PASSWORD KEY_ALIAS KEYSTORE_B64; do
+            [ -n "${!v}" ] || { echo "::error::MV2R_KEYSTORE.env is missing a value for $v"; exit 1; }
+          done
+
+          echo "::add-mask::$KEY_PASSWORD"
+          echo "::add-mask::$KEYSTORE_PASSWORD"
+          echo "::add-mask::$KEY_ALIAS"
+          echo "::add-mask::$KEYSTORE_B64"
+
+          printf '%s' "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "MV_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+            echo "MV_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "MV_KEY_ALIAS=$KEY_ALIAS"
+            echo "MV_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Cleanup secrets
+        if: always()
+        run: rm -f MV2R_KEYSTORE.env "$RUNNER_TEMP/release.jks"
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          f=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          if [ "${{ steps.ks.outputs.signed }}" = "true" ]; then n=MicOLAN.apk; else n=MicOLAN-unsigned.apk; fi
+          cp "$f" "dist/$n"
+
       - uses: actions/upload-artifact@v4
-        with: { name: MicOLAN-debug, path: app/build/outputs/apk/debug/*.apk }
+        with:
+          name: MicOLAN
+          path: dist/*.apk
+
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && steps.ks.outputs.signed == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk

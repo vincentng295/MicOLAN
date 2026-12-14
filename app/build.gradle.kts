@@ -13,6 +13,22 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+    signingConfigs {
+        val ksFile = System.getenv("MV_KEYSTORE_FILE")
+        if (!ksFile.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(ksFile)
+                storePassword = System.getenv("MV_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MV_KEY_ALIAS")
+                keyPassword = System.getenv("MV_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

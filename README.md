@@ -5,7 +5,7 @@ Android 13+ (minSdk 33), targetSdk 37 (Android 17).
 
 ## Build
 - Android Studio: open this folder, then Run.
-- Or push to GitHub: the "Build APK" workflow uploads a debug APK as an artifact.
+- Or push to GitHub: the "Build APK" workflow builds a release APK. It is signed when the secret `MV2R_KEYSTORE_ENV` exists (format: `MV2R_KEYSTORE.env.example`); pushing a `v*` tag also publishes a GitHub Release.
 - Command line: Gradle 9.6.0 + JDK 17 or newer, `gradle :app:assembleDebug`.
 
 ## Use
