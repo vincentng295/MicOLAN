@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "com.huskydg.MicOLAN"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "com.huskydg.MicOLAN"
         minSdk = 33
